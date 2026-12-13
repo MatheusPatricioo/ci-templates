@@ -12,8 +12,16 @@ permissions:
 jobs:
   security:
     uses: ./.github/workflows/security.yml
+    with:
+      dockerfile: examples/python/Dockerfile
+      docker-context: examples/python
 
   laravel:
     uses: ./.github/workflows/laravel.yml
     with:
       working-directory: examples/laravel
+
+  python:
+    uses: ./.github/workflows/python.yml
+    with:
+      working-directory: examples/python
