@@ -1,0 +1,10 @@
+.idea/
+.vscode/
+.env
+vendor/
+node_modules/
+.venv/
+__pycache__/
+.phpunit.cache/
+.mypy_cache/
+.ruff_cache/

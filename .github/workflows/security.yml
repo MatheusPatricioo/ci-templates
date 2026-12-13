@@ -1,0 +1,116 @@
+name: Security
+
+on:
+  workflow_call:
+    inputs:
+      semgrep-config:
+        description: Semgrep rulesets, separated by spaces.
+        type: string
+        default: p/owasp-top-ten
+      semgrep-severity:
+        description: Semgrep severities that fail the job, separated by commas.
+        type: string
+        default: ERROR
+      trivy-severity:
+        description: Trivy severities that fail the job, separated by commas.
+        type: string
+        default: HIGH,CRITICAL
+      dockerfile:
+        description: Dockerfile to build and scan as an image. Empty skips the image scan.
+        type: string
+        default: ""
+      docker-context:
+        description: Build context of the Dockerfile.
+        type: string
+        default: "."
+
+permissions:
+  contents: read
+
+# shortcut: Dependabot does not update these digests, bump them by hand when a scanner releases.
+env:
+  GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+  SEMGREP_IMAGE: semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40
+  TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+
+jobs:
+  gitleaks:
+    name: Gitleaks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # HEAD keeps a leak in an unrelated branch from failing this one.
+      # --remerge-diff also shows what was typed while resolving a merge conflict.
+      - name: Scan code and history for secrets
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo "$GITLEAKS_IMAGE" \
+            git --redact --verbose --no-banner --log-opts="--full-history --remerge-diff HEAD" .
+
+  semgrep:
+    name: Semgrep
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Scan code with OWASP rules
+        env:
+          SEMGREP_RULES: ${{ inputs.semgrep-config }}
+          SEVERITY: ${{ inputs.semgrep-severity }}
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          IFS=, read -ra levels <<< "$SEVERITY"
+          args=("${levels[@]/#/--severity=}")
+
+          # Only new findings fail: a pull request checks out a merge commit whose first
+          # parent is the base branch. Without a usable base, everything is scanned.
+          baseline=""
+          if [ "$EVENT" = pull_request ]; then
+            baseline=$(git rev-parse HEAD^1)
+          elif [ "$EVENT" = push ] && git merge-base --is-ancestor "$BEFORE" HEAD 2>/dev/null; then
+            baseline=$BEFORE
+          fi
+          if [ -n "$baseline" ]; then args+=("--baseline-commit=$baseline"); fi
+
+          docker run --rm -v "$PWD:/src" -w /src -e SEMGREP_RULES \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/src \
+            "$SEMGREP_IMAGE" semgrep scan --error --metrics=off "${args[@]}"
+
+  trivy:
+    name: Trivy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TRIVY_SEVERITY: ${{ inputs.trivy-severity }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Scan dependencies and Dockerfile
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo -e TRIVY_SEVERITY "$TRIVY_IMAGE" \
+            fs --exit-code 1 --scanners vuln,misconfig --misconfig-scanners dockerfile .
+
+      # Runs even if the scan above failed, so one run reports everything.
+      # --ignore-unfixed: an OS package without a fix has no action the project can take.
+      - name: Build and scan the Docker image
+        if: ${{ !cancelled() && inputs.dockerfile != '' }}
+        env:
+          DOCKERFILE: ${{ inputs.dockerfile }}
+          CONTEXT: ${{ inputs.docker-context }}
+        run: |
+          docker build -t scan-target -f "$DOCKERFILE" "$CONTEXT"
+          docker save scan-target -o "$RUNNER_TEMP/image.tar"
+          docker run --rm -v "$PWD:/repo" -w /repo -v "$RUNNER_TEMP/image.tar:/image.tar:ro" \
+            -e TRIVY_SEVERITY "$TRIVY_IMAGE" \
+            image --exit-code 1 --scanners vuln --ignore-unfixed --input /image.tar
