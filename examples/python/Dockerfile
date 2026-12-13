@@ -3,7 +3,8 @@ FROM python:3.14-slim
 WORKDIR /app
 
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+# The app does not need pip to run, and Trivy reports the old setuptools code bundled in it.
+RUN pip install --no-cache-dir -r requirements.txt && pip uninstall --yes pip
 
 COPY greeting.py ./
 
