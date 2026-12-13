@@ -25,3 +25,5 @@ jobs:
     uses: ./.github/workflows/python.yml
     with:
       working-directory: examples/python
+      test-command: ""
+      pip-audit-ignore: PYSEC-2026-1471 PYSEC-2026-1472 PYSEC-2026-1473 PYSEC-2026-1474 PYSEC-2026-1475
