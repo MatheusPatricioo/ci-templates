@@ -12,3 +12,6 @@ permissions:
 jobs:
   security:
     uses: ./.github/workflows/security.yml
+    with:
+      dockerfile: probe/Dockerfile
+      docker-context: probe
