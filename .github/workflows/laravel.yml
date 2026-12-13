@@ -22,7 +22,7 @@ on:
         type: string
         default: "6"
       test-command:
-        description: Command that runs the tests.
+        description: Command that runs the tests. Empty skips them.
         type: string
         default: php artisan test
 
@@ -71,7 +71,7 @@ jobs:
         run: vendor/bin/psalm --taint-analysis --no-cache --no-progress
 
       - name: Run tests
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && inputs.test-command != '' }}
         env:
           TEST_COMMAND: ${{ inputs.test-command }}
         run: bash -eo pipefail -c "$TEST_COMMAND"

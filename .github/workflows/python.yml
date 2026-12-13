@@ -22,9 +22,13 @@ on:
         type: string
         default: pip install -r requirements.txt --group dev
       test-command:
-        description: Command that runs the tests.
+        description: Command that runs the tests. Empty skips them.
         type: string
         default: pytest
+      pip-audit-ignore:
+        description: Vulnerability IDs that pip-audit accepts, separated by spaces, for packages without a fix.
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -67,12 +71,15 @@ jobs:
       # pipx keeps pip-audit's own dependencies out of the result.
       - name: Check installed packages for known vulnerabilities with pip-audit
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          IGNORE: ${{ inputs.pip-audit-ignore }}
         run: |
+          read -rd '' -a ids <<< "$IGNORE" || true
           packages=$(python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
-          pipx run --spec pip-audit==2.10.1 pip-audit --path "$packages"
+          pipx run --spec pip-audit==2.10.1 pip-audit --path "$packages" "${ids[@]/#/--ignore-vuln=}"
 
       - name: Run tests
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && inputs.test-command != '' }}
         env:
           TEST_COMMAND: ${{ inputs.test-command }}
         run: bash -eo pipefail -c "$TEST_COMMAND"

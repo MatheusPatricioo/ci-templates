@@ -87,11 +87,12 @@ Dois cuidados:
 | `laravel.yml` | `php-version` | `8.4` | versão do PHP |
 | | `working-directory` | `.` | pasta do projeto |
 | | `larastan-level` | `6` | de 0 a 10; vale mais que o nível do `phpstan.neon` |
-| | `test-command` | `php artisan test` | comando dos testes |
+| | `test-command` | `php artisan test` | comando dos testes; vazio pula a etapa |
 | `python.yml` | `python-version` | `3.14` | versão do Python |
 | | `working-directory` | `.` | pasta do projeto |
 | | `install-command` | `pip install -r requirements.txt --group dev` | comando de instalação |
-| | `test-command` | `pytest` | comando dos testes |
+| | `test-command` | `pytest` | comando dos testes; vazio pula a etapa |
+| | `pip-audit-ignore` | vazio | falhas aceitas pelo pip-audit, separadas por espaço |
 
 Se o projeto Python só tem `pyproject.toml`, use `install-command: pip install . --group dev`.
 
@@ -138,7 +139,7 @@ Num projeto que já existe, a primeira execução pode reprovar por problemas an
 | Psalm | corrija. Para um falso positivo, use `@psalm-suppress`. Evite o baseline: ele silencia a vulnerabilidade |
 | Ruff | rode `ruff check --extend-select S --add-noqa` e revise as linhas marcadas. A lista `ignore` geral não vale para as regras `S`; use `per-file-ignores` |
 | mypy | use `ignore_errors = true` em `[[tool.mypy.overrides]]` para os módulos antigos |
-| pip-audit | atualize o pacote. Não há opção de exceção |
+| pip-audit | atualize o pacote. Sem correção disponível, ponha o código da falha em `pip-audit-ignore` |
 
 **Imagens `python:*-slim`:** o `pip` que vem nelas pode fazer o Trivy acusar a CVE-2025-47273, do `setuptools`. Se a aplicação não usa o `pip` para rodar, remova-o, como no [Dockerfile do exemplo](examples/python/Dockerfile).
 
@@ -146,7 +147,8 @@ Num projeto que já existe, a primeira execução pode reprovar por problemas an
 
 - **Check vermelho não bloqueia o merge sozinho.** Crie um ruleset na `main` (Settings → Rules) que exija os checks.
 - **Não use com `pull_request_target`:** esse evento analisaria a branch base, e não o código do pull request.
-- Não há serviços como MySQL, PostgreSQL ou Redis, nem acesso a pacotes privados.
+- Não há serviços como MySQL, PostgreSQL ou Redis. Se os testes precisam deles, use `test-command: ""` e mantenha um job de testes no próprio projeto.
+- Não há acesso a pacotes privados.
 - Não há cache de dependências, matriz de versões nem envio de resultados para a aba Security.
 - As regras do Semgrep são gratuitas, mas têm [licença própria](https://semgrep.dev/legal/rules-license).
 
