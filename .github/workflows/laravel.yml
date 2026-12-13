@@ -1,0 +1,77 @@
+name: Laravel
+
+# The project must have in composer.json (require-dev): laravel/pint, larastan/larastan,
+# vimeo/psalm and psalm/plugin-laravel. It also needs a phpstan.neon that includes the Larastan
+# extension and a psalm.xml that enables the Laravel plugin: without the plugin, Psalm does not
+# know Laravel's inputs and passes on vulnerable code. Keep failOnInternalError on for the same
+# reason. Both files are in examples/laravel.
+
+on:
+  workflow_call:
+    inputs:
+      php-version:
+        description: PHP version.
+        type: string
+        default: "8.4"
+      working-directory:
+        description: Folder of the Laravel project.
+        type: string
+        default: "."
+      larastan-level:
+        description: Larastan level, from 0 to 10. Overrides the level in phpstan.neon.
+        type: string
+        default: "6"
+      test-command:
+        description: Command that runs the tests.
+        type: string
+        default: php artisan test
+
+permissions:
+  contents: read
+
+jobs:
+  laravel:
+    name: Laravel
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ inputs.php-version }}
+          coverage: none
+
+      - name: Install dependencies
+        id: install
+        run: |
+          composer install --no-interaction --no-progress
+          if [ -f .env.example ] && [ ! -f .env ]; then
+            cp .env.example .env
+            php artisan key:generate
+          fi
+
+      # Each check runs even if the previous one failed, so one run reports everything.
+      - name: Check code style with Pint
+        run: vendor/bin/pint --test
+
+      - name: Check types with Larastan
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          LEVEL: ${{ inputs.larastan-level }}
+        run: vendor/bin/phpstan analyse --level="$LEVEL" --no-progress
+
+      - name: Trace user input to dangerous calls with Psalm
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: vendor/bin/psalm --taint-analysis --no-cache --no-progress
+
+      - name: Run tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          TEST_COMMAND: ${{ inputs.test-command }}
+        run: bash -eo pipefail -c "$TEST_COMMAND"

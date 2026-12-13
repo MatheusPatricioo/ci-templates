@@ -12,3 +12,8 @@ permissions:
 jobs:
   security:
     uses: ./.github/workflows/security.yml
+
+  laravel:
+    uses: ./.github/workflows/laravel.yml
+    with:
+      working-directory: examples/laravel
