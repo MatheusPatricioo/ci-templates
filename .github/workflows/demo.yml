@@ -11,17 +11,17 @@ permissions:
 
 jobs:
   security:
-    uses: MatheusPatricioo/ci-templates/.github/workflows/security.yml@8af8bf7d3ddbbabe2c7f8d1e78edf78fdf626436
+    uses: MatheusPatricioo/ci-templates/.github/workflows/security.yml@v1
     with:
       dockerfile: examples/python/Dockerfile
       docker-context: examples/python
 
   laravel:
-    uses: MatheusPatricioo/ci-templates/.github/workflows/laravel.yml@8af8bf7d3ddbbabe2c7f8d1e78edf78fdf626436
+    uses: MatheusPatricioo/ci-templates/.github/workflows/laravel.yml@v1
     with:
       working-directory: examples/laravel
 
   python:
-    uses: MatheusPatricioo/ci-templates/.github/workflows/python.yml@8af8bf7d3ddbbabe2c7f8d1e78edf78fdf626436
+    uses: MatheusPatricioo/ci-templates/.github/workflows/python.yml@v1
     with:
       working-directory: examples/python
