@@ -136,7 +136,7 @@ Num projeto que já existe, a primeira execução pode reprovar por problemas an
 | Trivy | atualize o pacote. Sem correção disponível, ponha o código da CVE em `.trivyignore` |
 | Pint | rode `vendor/bin/pint` uma vez e faça o commit |
 | Larastan | rode `vendor/bin/phpstan analyse --level=6 --generate-baseline` e inclua o `phpstan-baseline.neon` no `phpstan.neon` |
-| Psalm | corrija. Para um falso positivo, use `@psalm-suppress`. Evite o baseline: ele silencia a vulnerabilidade |
+| Psalm | corrija. Para um falso positivo, ponha `@psalm-suppress TaintedInput` no método (o nome do achado, como `TaintedSql`, pode não ter efeito) ou `@psalm-taint-escape <tipo>` na função que valida o dado. Evite o baseline: ele silencia a vulnerabilidade |
 | Ruff | rode `ruff check --extend-select S --add-noqa` e revise as linhas marcadas. A lista `ignore` geral não vale para as regras `S`; use `per-file-ignores` |
 | mypy | use `ignore_errors = true` em `[[tool.mypy.overrides]]` para os módulos antigos |
 | pip-audit | atualize o pacote. Sem correção disponível, ponha o código da falha em `pip-audit-ignore` |
