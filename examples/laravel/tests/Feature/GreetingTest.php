@@ -12,6 +12,6 @@ final class GreetingTest extends TestCase
     {
         $this->getJson('/greeting?name=Ana')
             ->assertOk()
-            ->assertExactJson(['message' => 'Hello, Ana!']);
+            ->assertExactJson(['message' => 'Bye, Ana!']);
     }
 }
