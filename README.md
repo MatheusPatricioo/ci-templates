@@ -158,6 +158,10 @@ Num projeto que já existe, a primeira execução pode reprovar por problemas an
 
 As checagens também foram testadas com problemas plantados, em pull requests fechados sem merge: [segurança](https://github.com/MatheusPatricioo/ci-templates/pull/1), [Laravel](https://github.com/MatheusPatricioo/ci-templates/pull/2) e [Python](https://github.com/MatheusPatricioo/ci-templates/pull/3).
 
+## Próximos passos
+
+- **Agente que corrige o simples:** um agente autônomo na pipeline conserta o que é simples (lint, teste quebrado por bobagem, import faltando) e abre o pull request quando o CI passa. O que é crítico (segurança, arquitetura, algo fora do plano) ele não mexe e chama o Matheus. Ainda não implementado.
+
 ## Licença
 
 [MIT](LICENSE)
